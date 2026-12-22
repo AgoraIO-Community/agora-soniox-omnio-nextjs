@@ -23,14 +23,15 @@
 
 ## Token and RTM Contract
 
-- Token route must use `RtcTokenBuilder.buildTokenWithRtm`.
+- Token route must use `generateClientToken` from `agora-agents` (RTC + RTM, no Conversational AI REST privilege).
 - RTC-only token builders break RTM login/subscription.
 - Renewal flow independently mints RTC and RTM tokens while keeping shared channel.
 
 ## API and Error Handling Style
 
 - Route handlers validate required body/env early and return clear status codes.
-- Stop route is idempotent for already-stopping/not-found agent states.
+- Stop route is idempotent for already-stopping/not-found sessions (`V3Error` 404 `TaskNotFound`, 409 `TaskNotRunning`/`TaskConflict`).
+- Invite route returns `400` for SDK validation errors (`V3ValidationError`) and for over-limit RTC input (channel > 64 bytes, `requester_id` > 2147483647).
 - Frontend logs detailed technical errors and shows concise user-facing messages.
 
 ## Styling and UI Kit Rules

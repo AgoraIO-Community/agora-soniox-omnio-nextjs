@@ -29,11 +29,12 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` (`^2.18.0`) for managed agent session startup
+- Server SDK: `agora-agents` (`^3.0.0`) for agent session start and stop, and for the browser's RTC + RTM token (`generateClientToken`). The SDK v2 version lives on the `v2` branch
 - API routes: token generation, agent invite, and stop routes live in `app/api`
-- Default agent config: Soniox Omnio MLLM (`SonioxOmnio`, sends `vendor: soniox`), served through Agora's preview endpoint; `.env.local` needs Agora credentials plus `NEXT_SONIOX_API_KEY` (optional `NEXT_SONIOX_VOICE`, `NEXT_SONIOX_MODEL`)
-- Stop uses `createPreviewRoute(client, [PreviewFeatures.SonioxOmnio])`; `client.stopAgent` cannot stop preview agents
-- The SDK routes every `vendor: soniox` MLLM through Agora's preview endpoint with `agora-feature: avatar-actions`, for the whole session lifecycle. The model and URL play no part in routing; keep the vendor `soniox`
+- Default agent config: Soniox Omnio MLLM (`SonioxOmnio`, sends `vendor: soniox`) in a `realtime` pipeline; prompt and greeting are set on the `Agent` (`instructions`, `greeting`); no turn detection is sent (Omnio decides end of turn); `.env.local` needs Agora credentials plus `NEXT_SONIOX_API_KEY` (optional `NEXT_SONIOX_VOICE`, `NEXT_SONIOX_MODEL`)
+- Each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`); `/api/invite-agent` returns the session ID as `agent_id`
+- Stop uses `client.sessions.stop({ agentSessionId: agent_id })` (`POST /v1/projects/{appid}/sessions/{id}:stop`); no feature header is needed to stop
+- Soniox Omnio is an Early Access (EAP) provider. The SDK detects it and adds the `agora-feature: avatar-actions` header to the start request automatically; keep `SonioxOmnio` (vendor `soniox`). EAP providers run as ephemeral sessions only
 
 ## Supported Modes
 
@@ -58,15 +59,15 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 
 ## Key Files
 
-- `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user.
-- `app/api/invite-agent/route.ts`: starts the managed agent session with `SonioxOmnio`; edit here for system prompt, greeting, voice, or model.
-- `app/api/stop-conversation/route.ts`: stops the agent session through the preview route (`createPreviewRoute` plus a ConvoAI token).
+- `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user with `generateClientToken`; rejects a channel over 64 bytes or a uid over 2147483647 with 400.
+- `app/api/invite-agent/route.ts`: starts an ephemeral agent session with `SonioxOmnio`; edit here for system prompt, greeting, voice, or model.
+- `app/api/stop-conversation/route.ts`: stops the session by ID with `client.sessions.stop`; 404 `TaskNotFound` and 409 `TaskNotRunning`/`TaskConflict` return `{ success: true, state: 'already-stopping' }`.
 - `components/LandingPage.tsx`: session bootstrap, RTM setup, provider wiring, and conversation lifecycle.
 - `components/ConversationComponent.tsx`: RTC join, mic publication, `AgoraVoiceAI` init, transcript state, and renewals.
 - `components/QuickstartConversationLayout.tsx`: in-call header, transcript rail, and controls dock.
 - `components/QuickstartPipelineMetrics.tsx`: per-stage latency chips from `AGENT_METRICS`.
 - `components/QuickstartTranscriptPanel.tsx`: live transcript rail.
-- `lib/agora.ts`: shared agent UID defaults.
+- `lib/agora.ts`: shared agent UID default and RTC limits (`MAX_CHANNEL_BYTES`, `MAX_RTC_UID`, `isChannelTooLong`, `isUidTooLarge`).
 - `lib/conversation.ts`: transcript normalization and visualizer state mapping.
 - `env.local.example`: local environment template.
 - `scripts/verify-api-contracts.ts`: route contract verification.
@@ -122,14 +123,14 @@ useEffect(() => {
 
 ### Tokens and Styling
 
-- RTM token access must come from `RtcTokenBuilder.buildTokenWithRtm`; a standard RTC-only token does not grant RTM access.
+- RTM token access must come from `generateClientToken` (from `agora-agents`), which signs RTC and RTM but no Conversational AI REST privilege; a standard RTC-only token does not grant RTM access.
 - Tailwind must scan uikit classes with `./node_modules/agora-agent-uikit/dist/**/*.{js,mjs}` in `tailwind.config.ts`.
 
 ## Working Rules
 
 - Prefer the smallest change that keeps the recipe copyable and production-style.
 - Keep RTC client creation StrictMode-safe with `useRef`, not `useMemo`.
-- Keep token generation on `RtcTokenBuilder.buildTokenWithRtm`.
+- Keep token generation on `generateClientToken`.
 - Keep transcript UID remapping aligned with the toolkit sentinel behavior.
 - Soniox keys are required server-side env vars; keep them out of client bundles.
 - Keep README, AGENTS, and `docs/ai/` aligned with implementation changes.
@@ -173,7 +174,7 @@ pnpm run build
 - Do not call `localMicrophoneTrack.close()` manually; it breaks hook ownership.
 - Do not remove the `isReady` guard.
 - Do not set `reactStrictMode: false` as a workaround.
-- Do not replace `RtcTokenBuilder.buildTokenWithRtm` with an RTC-only token builder.
+- Do not replace `generateClientToken` with an RTC-only token builder.
 - Do not hide SDK requirements only in `CLAUDE.md`; all agent-facing guidance belongs in `AGENTS.md`.
 
 ## Done Criteria

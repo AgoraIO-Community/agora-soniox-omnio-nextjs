@@ -18,10 +18,10 @@ Target file: `app/api/invite-agent/route.ts`.
 
 Typical edits:
 
-- System prompt (`ADA_PROMPT`).
+- System prompt (`EMMA_PROMPT`).
 - Greeting default (`GREETING`).
 - Shared agent UID (`DEFAULT_AGENT_UID` in `lib/agora.ts`).
-- MLLM (Soniox Omnio) model/voice/prompt options.
+- MLLM (Soniox Omnio) model and voice options. The prompt and greeting are set on the `Agent` (`instructions`, `greeting`).
 
 Validation path:
 
@@ -89,7 +89,7 @@ Bootstrap behavior:
 ## Workflow: Change the Soniox Voice or Model
 
 1. Set `NEXT_SONIOX_VOICE` (default `Emma`) and/or `NEXT_SONIOX_MODEL` (unset uses the SDK default `omnio-v1`) in `.env.local`.
-2. To change model, prompt, or greeting, edit the `SonioxOmnio` options in `app/api/invite-agent/route.ts`. It sends `vendor: soniox` and defaults the Soniox Omnio URL, model and voice. Omnio decides end of turn itself, so no turn detection is configured.
+2. To change the prompt or greeting, edit `EMMA_PROMPT` and `GREETING` (passed to `new Agent({ client, instructions, greeting })`) in `app/api/invite-agent/route.ts`; other model options go on `SonioxOmnio`. It sends `vendor: soniox` and defaults the Soniox Omnio URL, model and voice. Omnio decides end of turn itself, so no turn detection is configured.
 3. Re-run `pnpm run verify` before shipping.
 
 ## Workflow: Docs Refresh After Runtime Changes

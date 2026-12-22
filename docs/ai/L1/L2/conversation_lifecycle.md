@@ -18,7 +18,7 @@ The correctness target is single-init, predictable teardown, and no leaked RTM/R
 1. User clicks start in `QuickstartPreCallCard`.
 2. `LandingPage.handleStartConversation` calls `GET /api/generate-agora-token`.
 3. In parallel:
-- `POST /api/invite-agent` starts managed agent session.
+- `POST /api/invite-agent` starts an ephemeral agent session and returns its session ID as `agent_id`.
 - RTM client is created, logs in with token, subscribes to channel.
 4. On success, `agoraData` + `rtmClient` are stored and `ConversationComponent` mounts.
 5. `useJoin` and `useLocalMicrophoneTrack` remain gated by `isReady` StrictMode guard.
@@ -45,7 +45,7 @@ Breaking this guard causes duplicate client/track/toolkit initialization pattern
 ## Teardown Sequence
 
 1. If `agentId` exists, call `POST /api/stop-conversation`.
-2. Stop route calls `client.stopAgent(agent_id)` and treats already-stopping states as success.
+2. Stop route calls `client.sessions.stop({ agentSessionId: agent_id })` and treats already-stopping states (404 `TaskNotFound`, 409 `TaskNotRunning`/`TaskConflict`) as success.
 3. Frontend logs out RTM client and clears RTM state.
 4. `showConversation` reset unmounts conversation view.
 5. `agora-rtc-react` hook ownership handles leave/unpublish/track cleanup after unmount.

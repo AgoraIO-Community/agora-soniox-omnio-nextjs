@@ -19,9 +19,9 @@ types/               Shared TypeScript route/component contracts
 
 ## API Route Ownership (`app/api`)
 
-- `generate-agora-token/route.ts`: builds RTC+RTM token via `buildTokenWithRtm`.
-- `invite-agent/route.ts`: validates input/env, configures and starts agent session.
-- `stop-conversation/route.ts`: stops agent and handles idempotent already-stopping cases.
+- `generate-agora-token/route.ts`: builds RTC+RTM token via `generateClientToken`; rejects over-limit channel/uid with 400.
+- `invite-agent/route.ts`: validates input/env and RTC limits, configures and starts an ephemeral agent session, returns the session ID.
+- `stop-conversation/route.ts`: stops the session by ID (`client.sessions.stop`) and handles idempotent already-stopping cases.
 
 ## Client Ownership (`components`)
 
@@ -34,7 +34,7 @@ types/               Shared TypeScript route/component contracts
 
 ## Shared Logic (`lib`)
 
-- `agora.ts`: default constants (`DEFAULT_AGENT_UID`).
+- `agora.ts`: default constants (`DEFAULT_AGENT_UID`) and RTC limits (`MAX_CHANNEL_BYTES`, `MAX_RTC_UID`, `isChannelTooLong`, `isUidTooLarge`).
 - `conversation.ts`: transcript normalization, spacing cleanup, timestamp normalization, visualizer state mapping.
 
 ## Validation and Tooling

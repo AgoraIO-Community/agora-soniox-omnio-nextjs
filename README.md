@@ -2,7 +2,7 @@
 
 A Next.js voice agent on Soniox Omnio, a speech-to-speech model, running on Agora Conversational AI Engine. You talk, the agent (Emma) answers in the Omnio voice, and the page shows a live transcript, agent state and per-stage latency. Latency metrics are not yet available for Soniox Omnio sessions, so the latency panel stays empty. Built with the [`agora-agents`](https://www.npmjs.com/package/agora-agents) TypeScript SDK and its `SonioxOmnio` vendor.
 
-The SDK routes every `vendor: soniox` MLLM, Soniox Omnio included, through Agora's preview endpoint with `agora-feature: avatar-actions`; you only supply credentials.
+Built on `agora-agents` v3. Soniox Omnio is an Early Access (EAP) provider: each start is an ephemeral session, and the SDK adds the `agora-feature: avatar-actions` header for you, so you only supply credentials. Your Agora project must be entitled to the feature. The SDK v2 version of this recipe lives on the `v2` branch.
 
 ## Requirements
 
@@ -63,9 +63,9 @@ Defined in [`env.local.example`](./env.local.example).
 ## How it works
 
 - The browser requests an RTC + RTM token from `/api/generate-agora-token`, logs in to RTM and joins the channel.
-- `POST /api/invite-agent` starts the agent with `SonioxOmnio`. The system prompt and greeting live on the MLLM.
+- `POST /api/invite-agent` starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) with `SonioxOmnio` and returns the session ID as `agent_id`. The system prompt and greeting live on the `Agent` (`instructions`, `greeting`).
 - Audio flows over RTC. Transcripts, agent state, metrics and errors arrive over RTM.
-- `POST /api/stop-conversation` stops the agent through the preview route, because `client.stopAgent` only targets the production endpoint.
+- `POST /api/stop-conversation` stops the session by ID with `client.sessions.stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`). No feature header is needed to stop.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./system-architecture-dark.svg">
@@ -78,9 +78,7 @@ Defined in [`env.local.example`](./env.local.example).
 - Voice and model: `NEXT_SONIOX_VOICE` and `NEXT_SONIOX_MODEL`.
 - Language: Omnio answers in the caller's language. To keep the whole call in one language, pass `singleLanguage: true` and/or `initialLanguage: 'en'` to `SonioxOmnio` in the invite route.
 - Other Soniox session fields, for example `timezone`, `recognition_context`, `max_duration_ms` or `voice_isolation_enabled`, can be passed through `params: { ... }` on `SonioxOmnio`; see the [Soniox Omnio configuration docs](https://docs.soniox.com/omnio/configuration).
-- Region: change `Area.US` in the invite and stop routes together.
-
-The SDK routes every `vendor: soniox` MLLM through Agora's preview endpoint with `agora-feature: avatar-actions`. The model and URL play no part in routing.
+The SDK detects Soniox Omnio as an Early Access provider and adds the `agora-feature: avatar-actions` header to the start request. You set no host or header.
 
 ## Muting and turn detection
 
@@ -95,12 +93,13 @@ pnpm run verify:api
 pnpm run build
 ```
 
-`pnpm run verify` runs `pnpm run doctor` and then these. `doctor` needs the required values in `.env.local`. `verify:api` mocks the session start and makes no network calls to Agora or Soniox.
+`pnpm run verify` runs `pnpm run doctor` and then these. `doctor` needs the required values in `.env.local`. `verify:api` mocks `fetch` and makes no network calls to Agora or Soniox. It checks the exact v3 start request (ephemeral URL, `agora-feature` header, pipeline, no turn detection, lifecycle, no v2 fields), RTC limits, token services and stop by session ID.
 
 ## Troubleshooting
 
 - Agent does not join, or transcripts are missing: run `agora project doctor --deep`.
-- RTM login fails: keep `RtcTokenBuilder.buildTokenWithRtm` in the token route. An RTC-only token cannot log in to RTM.
+- RTM login fails: keep `generateClientToken` from `agora-agents` in the token route. It signs RTC and RTM; an RTC-only token cannot log in to RTM.
+- Start returns 400 or 403 from Agora: check that your Agora project is entitled to the Soniox Omnio Early Access feature (`avatar-actions`). A 400 can also be an invalid request rejected by the SDK, or a channel name over 64 bytes or a `requester_id` over 2147483647.
 - Agent joins but never speaks: check `NEXT_SONIOX_API_KEY` and that `NEXT_SONIOX_VOICE` and `NEXT_SONIOX_MODEL` are valid (or unset).
 - Transcript speakers inverted: check the `uid === "0"` remap in [`components/ConversationComponent.tsx`](./components/ConversationComponent.tsx).
 
