@@ -43,7 +43,7 @@ Run `cp` first: `agora project env write` on a clone without an env file writes 
 - `NEXT_SONIOX_VOICE` (optional): Omnio voice, default `Emma` (server only).
 - `NEXT_SONIOX_MODEL` (optional): Omnio model; unset uses the SDK default `omnio-v1` (server only).
 
-Agent behavior defaults live in code. `agora-agents` is installed from npm (`^2.18.0`). The SDK routes every `vendor: soniox` MLLM through Agora's preview endpoint with `agora-feature: avatar-actions` automatically.
+Agent behavior defaults live in code. `agora-agents` is installed from npm (`^3.0.0`; add it with `agora-agents@3`, since a bare `npm install agora-agents` still gets 2.x while 3.0.0 is on the `next` dist-tag). Soniox Omnio is an Early Access (EAP) provider: each start is an ephemeral session and the SDK adds the `agora-feature: avatar-actions` header automatically. The SDK v2 version lives on the `v2` branch.
 
 ## Primary Commands
 
@@ -87,7 +87,8 @@ Requires env/project binding:
 | Symptom | Probable Cause | First Check | Fix Path |
 | --- | --- | --- | --- |
 | Agent never joins | Invite route or env mismatch | `pnpm run doctor` and invite route logs | Verify the shared agent UID and invite payload |
-| Transcript missing | RTM token capability missing | Token route implementation | Ensure `buildTokenWithRtm` remains unchanged |
+| Transcript missing | RTM token capability missing | Token route implementation | Ensure `generateClientToken` remains unchanged |
+| Invite returns 400 or 403 from Agora | Project not entitled to the Soniox Omnio EAP feature (`avatar-actions`), or invalid input | `/api/invite-agent` response and logs | Ask Agora to enable the feature; check channel (64 bytes max) and `requester_id` (2147483647 max) |
 | `verify` fails at doctor | Project not bound | `agora project use` output | Re-bind project and rewrite `.env.local` |
 | Mic publishes but no agent response | Agent start failed | UI warning (`agentJoinError`) | Inspect `/api/invite-agent` response |
 

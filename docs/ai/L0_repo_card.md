@@ -1,6 +1,6 @@
 # agora-soniox-omnio-nextjs (Next.js) — Repo Card
 
-> Next.js voice agent on Soniox Omnio (speech-to-speech) with the Agora Conversational AI Engine. Uses the `agora-agents` SDK (`^2.18.0`) and its `SonioxOmnio` MLLM vendor.
+> Next.js voice agent on Soniox Omnio (speech-to-speech) with the Agora Conversational AI Engine. Uses the `agora-agents` SDK (`^3.0.0`) and its `SonioxOmnio` MLLM vendor; each start is an ephemeral Early Access session.
 
 ## Identity
 
@@ -14,7 +14,7 @@
 | Recipe Role | base |
 | Recipe Version | 0.1.0 |
 | Recipe Status | experimental |
-| Last Reviewed | 2026-12-15 |
+| Last Reviewed | 2026-12-22 |
 
 ## L1 — Summaries
 

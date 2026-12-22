@@ -6,5 +6,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
+# agora-agents 3.0.0 is the first v3 release. This entry lets the fresh 3.0.0
+# release install before minimumReleaseAge has passed.
 minimumReleaseAgeExclude:
-  - agora-agents@2.18.0
+  - agora-agents@3.0.0

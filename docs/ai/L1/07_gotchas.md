@@ -20,6 +20,11 @@
 - Missing `NEXT_PUBLIC_AGORA_APP_ID`/`NEXT_AGORA_APP_CERTIFICATE` yields hard 500s on token/invite/stop routes.
 - Changing the agent UID outside `lib/agora.ts` can desynchronize the browser and invite route.
 - RTM subscription failures may only surface through SAL status or raw signaling fallback events.
+- Soniox Omnio is an Early Access (EAP) provider. Each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) and the SDK adds `agora-feature: avatar-actions`; do not add headers or URLs by hand. EAP providers cannot be saved as reusable agents.
+- A `400` or `403` from Agora on start points at the project not being entitled to the Soniox Omnio EAP feature. A `400` from `/api/invite-agent` can also be input the route or SDK rejected (channel over 64 bytes, `requester_id` over 2147483647, `V3ValidationError`).
+- The prompt and greeting are `instructions` and `greeting` on the `Agent`, not MLLM options. Keep angle brackets out of `instructions`; `verify:api` rejects them.
+- Do not add turn detection: Omnio decides end of turn, and `verify:api` asserts no `pipeline.turn_detection` is sent.
+- Stop takes the session ID returned as `agent_id`; `client.sessions.stop` needs no feature header.
 
 ## Frontend Lifecycle Pitfalls
 
@@ -36,7 +41,7 @@
 ## Fast Triage Checklist
 
 1. Run `agora project doctor --deep`.
-2. Verify token route still uses `buildTokenWithRtm`.
+2. Verify token route still uses `generateClientToken`.
 3. Check `uid="0"` remap path.
 4. Check `isReady` guard and hook ownership constraints.
 5. Inspect connection issues panel for RTM/SAL/agent error signals.

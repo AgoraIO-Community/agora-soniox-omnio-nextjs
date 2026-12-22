@@ -7,7 +7,7 @@
 - Next.js App Router frontend and API routes in one deployable app.
 - Browser joins Agora RTC channel and uses RTM for transcript/state/metrics/errors.
 - Server-side routes mint token and call Agora Agent Server SDK.
-- Agent runs a Soniox Omnio speech-to-speech MLLM in Agora cloud (preview endpoint).
+- Agent runs a Soniox Omnio speech-to-speech MLLM in Agora cloud as an ephemeral v3 session (Early Access provider, `agora-feature: avatar-actions`).
 
 ## Component Graph
 
@@ -20,8 +20,8 @@ Browser UI (LandingPage + ConversationComponent)
   -> POST /api/stop-conversation
 
 Next.js API routes
-  -> agora-token (RtcTokenBuilder.buildTokenWithRtm)
-  -> agora-agents (start/stop managed agent)
+  -> agora-agents generateClientToken (RTC + RTM token)
+  -> agora-agents (start ephemeral session / sessions.stop by session ID)
 
 Agora Cloud
   -> Agent session (Soniox Omnio MLLM by default)
@@ -38,7 +38,7 @@ Agora Cloud
 
 ## End Sequence
 
-1. UI calls `/api/stop-conversation` with `agent_id` if present.
+1. UI calls `/api/stop-conversation` with `agent_id` (the session ID) if present.
 2. UI logs out RTM client.
 3. RTC hook ownership handles leave/unpublish cleanup.
 4. Component state resets to pre-call shell.
@@ -55,7 +55,7 @@ Agora Cloud
 - `agora-rtc-react` / `agora-rtc-sdk-ng` for media transport.
 - `agora-rtm` for data channel.
 - `agora-agent-client-toolkit` and `agora-agent-uikit` for conversation logic/UI.
-- `agora-agents` for managed agent lifecycle.
+- `agora-agents` (v3) for agent session lifecycle and the client token.
 
 ## Deployment Modes
 

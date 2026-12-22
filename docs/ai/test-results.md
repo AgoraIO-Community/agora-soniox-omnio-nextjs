@@ -42,3 +42,7 @@ Automated end-to-end smoke test on 2026-12-15: **pass**.
 - Routing: the `/join` request went to the preview host with `agora-feature: avatar-actions`, `vendor: soniox`, the Soniox Omnio URL, model `omnio-v1` (SDK default), and voice `Emma`. It had no `turn_detection`, no `input_audio_transcription`, and no `mllm.enable` (15/15 body checks). Stop went to the preview host with `agora-feature: avatar-actions`.
 - Stop through the `/api/stop-conversation` endpoint returned HTTP 200, and the agent reached `STOPPED`.
 - Not covered by the automated run: the browser UI, a real microphone, RTM transcripts in the browser, and mute during an utterance (the manual browser test covered the UI and microphone path).
+
+## 2026-12-22: move to SDK v3
+
+The entries above were recorded against `agora-agents` 2.18.0; that version is kept on the `v2` branch. This branch uses `agora-agents` `^3.0.0` (lockfile 3.0.0): each start is an ephemeral session with the `agora-feature: avatar-actions` header, stop is `client.sessions.stop` by session ID, and the token route uses `generateClientToken`. `pnpm run verify:api` now asserts the v3 start and stop requests.

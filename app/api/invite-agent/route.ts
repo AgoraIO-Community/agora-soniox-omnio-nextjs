@@ -2,12 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   AgoraClient,
   Agent,
-  Area,
-  ExpiresIn,
   SonioxOmnio,
+  V3ValidationError,
 } from 'agora-agents';
 import { ClientStartRequest, AgentResponse } from '@/types/conversation';
-import { DEFAULT_AGENT_UID } from '@/lib/agora';
+import {
+  DEFAULT_AGENT_UID,
+  isChannelTooLong,
+  isUidTooLarge,
+  MAX_CHANNEL_BYTES,
+  MAX_RTC_UID,
+} from '@/lib/agora';
 
 // System prompt that defines the agent's personality and behavior.
 // Swap this out to change what the agent talks about.
@@ -55,42 +60,40 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (isChannelTooLong(channel_name)) {
+      return NextResponse.json(
+        { error: `channel_name must not exceed ${MAX_CHANNEL_BYTES} bytes` },
+        { status: 400 },
+      );
+    }
+    if (isUidTooLarge(requester_id)) {
+      return NextResponse.json(
+        { error: `requester_id must not exceed ${MAX_RTC_UID}` },
+        { status: 400 },
+      );
+    }
 
     // --- 2. Build and start the agent ---
 
-    // AgoraClient authenticates API calls to the Agora Conversational AI service.
-    // area: change to Area.EU or Area.AP for European or Asia-Pacific deployments.
-    const client = new AgoraClient({
-      area: Area.US,
-      appId,
-      appCertificate,
-    });
+    // AgoraClient authenticates API calls to the Agora Conversational AI service
+    // at the global host, https://agents.api.agora.io.
+    const client = new AgoraClient({ appId, appCertificate });
 
-    // Soniox Omnio is a speech-to-speech MLLM. The SDK fills in the Soniox URL and
-    // routes every `vendor: soniox` MLLM through Agora's preview endpoint
-    // (agora-feature: avatar-actions) automatically. Omnio decides end of turn itself, so no
-    // turn detection is configured. The prompt and greeting live on the MLLM,
-    // not on the Agent.
+    // Soniox Omnio is a speech-to-speech MLLM. SonioxOmnio fills in the Soniox
+    // URL and sends `vendor: soniox`. Soniox Omnio is an early access provider:
+    // the SDK runs it as an ephemeral session and adds the
+    // `agora-feature: avatar-actions` header to the start request. Omnio decides
+    // the end of each turn itself, so no turn detection is configured. The
+    // prompt and greeting live on the agent.
     const agent = new Agent({
       client,
-      // RTM is required for transcript events in the browser client.
-      advancedFeatures: { enable_rtm: true },
-      // Required for browser RTM events:
-      // - data_channel: 'rtm' enables RTM delivery path for state/metrics/errors
-      // - enable_error_message emits AGENT_ERROR payloads
-      // - enable_metrics emits AGENT_METRICS latency payloads
-      parameters: {
-        data_channel: 'rtm',
-        enable_error_message: true,
-        enable_metrics: true,
-      },
+      instructions: EMMA_PROMPT,
+      greeting: GREETING,
     }).withMllm(
       new SonioxOmnio({
         apiKey: sonioxApiKey,
         voice: sonioxVoice,
         ...(sonioxModel ? { model: sonioxModel } : {}),
-        instructions: EMMA_PROMPT,
-        greetingMessage: GREETING,
         // Optional: Omnio answers in the caller's language. To keep the whole
         // call in one language, add singleLanguage: true and/or
         // initialLanguage: 'en'.
@@ -102,20 +105,25 @@ export async function POST(request: NextRequest) {
       channel: channel_name,
       agentUid,
       remoteUids: [requester_id],
-      enableStringUid: false,
       idleTimeout: 30,
-      expiresIn: ExpiresIn.hours(1),
+      maxDuration: 3600, // hard stop after one hour (seconds)
+      audioScenario: 'chorus', // web client → ultra-low-latency chorus profile
       debug: false, // enable debug to show restful API calls in the console
     });
 
-    const agentId = await session.start();
+    // start() returns the session ID, which the stop route needs.
+    const sessionId = await session.start();
 
     return NextResponse.json({
-      agent_id: agentId,
+      agent_id: sessionId,
       create_ts: Math.floor(Date.now() / 1000),
-      state: 'RUNNING',
+      state: session.status,
     } as AgentResponse);
   } catch (error) {
+    // The SDK rejects invalid input before it sends a request.
+    if (error instanceof V3ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error starting conversation:', error);
     return NextResponse.json(
       {

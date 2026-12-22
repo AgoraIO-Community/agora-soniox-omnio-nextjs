@@ -8,8 +8,8 @@
 
 Query params:
 
-- `uid` optional; invalid/zero resolves to random RTM-safe UID.
-- `channel` optional; defaults to generated `ai-conversation-<ts>-<rand>`.
+- `uid` optional; invalid/zero resolves to random RTM-safe UID; above 2147483647 returns `400`.
+- `channel` optional; defaults to generated `ai-conversation-<ts>-<rand>`; over 64 bytes returns `400`.
 
 Success response:
 
@@ -17,7 +17,7 @@ Success response:
 { "token": "...", "uid": "1234", "channel": "ai-conversation-..." }
 ```
 
-Failure response: `{ "error": string, "details"?: string }` with `500`.
+Failure response: `{ "error": string, "details"?: string }` with `500`, or `{ "error": string }` with `400` for over-limit input.
 
 ### `POST /api/invite-agent`
 
@@ -30,19 +30,21 @@ Body (`ClientStartRequest`):
 Success (`AgentResponse`):
 
 ```json
-{ "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
+{ "agent_id": "<session id>", "create_ts": 1710000000, "state": "starting" }
 ```
 
-Validation failures return `400`; server failures return `500`.
+`agent_id` is the v3 session ID from `session.start()` (an ephemeral session); `state` is `session.status`.
+
+Validation failures return `400`: missing fields, `channel_name` over 64 bytes, `requester_id` over 2147483647, or an SDK `V3ValidationError`. Server failures return `500`.
 
 ### `POST /api/stop-conversation`
 
-Body (`StopConversationRequest`): `{ "agent_id": "..." }`.
+Body (`StopConversationRequest`): `{ "agent_id": "..." }` (the session ID). The route calls `client.sessions.stop({ agentSessionId: agent_id })`, which sends `POST /v1/projects/{appid}/sessions/{id}:stop`.
 
 Responses:
 
 - `{ "success": true }`
-- `{ "success": true, "state": "already-stopping" }` for idempotent stop state
+- `{ "success": true, "state": "already-stopping" }` for 404 `TaskNotFound` or 409 `TaskNotRunning`/`TaskConflict`
 - `{ "error": string }` on failure
 
 ## Event/Data Interfaces
@@ -65,7 +67,7 @@ This is the complete `.env.local` contract.
 
 ## Test Coverage for Interfaces
 
-- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, the Soniox Omnio request body and the preview-routed stop.
+- `scripts/verify-api-contracts.ts` mocks `fetch` and asserts token generation (RTC + RTM services only), input validation and RTC limits, env failures, the exact v3 start request (ephemeral URL, `agora-feature: avatar-actions`, `pipeline`/`mllm`/`credential`/`params`, no `turn_detection`, `lifecycle`, `transport`, no v2 fields, no angle brackets in `instructions`) and stop by session ID (success, already stopped, failures, `:stop` URL).
 
 ## Shared Client-Side Interfaces
 
